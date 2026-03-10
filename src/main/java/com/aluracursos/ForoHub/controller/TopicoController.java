@@ -12,6 +12,8 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.util.UriComponentsBuilder;
 
+import java.util.Optional;
+
 @RestController
 @RequestMapping("/topicos")
 public class TopicoController {
@@ -33,18 +35,23 @@ public class TopicoController {
     }
 
     @GetMapping
-    public ResponseEntity<Page<DatosListadoTopico>> listarTopicos(
-            @PageableDefault(size = 10, sort = "fechaCreacion", direction = Sort.Direction.DESC) Pageable paginacion){
-        var pagina = repository.findAll(paginacion).map((DatosListadoTopico::new));
-        return ResponseEntity.ok(pagina);
+    public ResponseEntity<Page<DatosListadoTopico>> listarTopicos(@PageableDefault(size = 10, sort = "fechaCreacion", direction = Sort.Direction.ASC) Pageable paginacion) {
+
+        var paginaEntidades = repository.findAllByStatusNot(StatusTopico.CERRADO, paginacion);
+
+        var paginaDto = paginaEntidades.map(DatosListadoTopico::new);
+
+        return ResponseEntity.ok(paginaDto);
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity detallarTopico(@PathVariable Long id) {
-
-        var topico = repository.getReferenceById(id);
-
-        return ResponseEntity.ok(new DatosDetalladoTopico(topico));
+    public ResponseEntity detallar(@PathVariable Long id) {
+        Optional<Topico> topicoOptional = repository.findById(id);
+        if (topicoOptional.isPresent() && topicoOptional.get().getStatus() != StatusTopico.CERRADO) {
+            var datosTopico = new DatosDetalladoTopico(topicoOptional.get());
+            return ResponseEntity.ok(datosTopico);
+        }
+        return ResponseEntity.notFound().build();
     }
 
     @PutMapping
